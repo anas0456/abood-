@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم السيلف بوت</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f1117;
+            --card-bg: #181b24;
+            --input-bg: #222634;
+            --border: #2e3346;
+            --primary: #5865F2;
+            --primary-hover: #4752C4;
+            --success: #23a559;
+            --danger: #da373c;
+            --warning: #f0b232;
+            --text-main: #f2f3f5;
+            --text-muted: #949ba4;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 850px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* الشريط العلوي */
+        .header {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            background-color: rgba(218, 55, 60, 0.15);
+            color: var(--danger);
+            border: 1px solid var(--danger);
+        }
+
+        .status-badge.online {
+            background-color: rgba(35, 165, 89, 0.15);
+            color: var(--success);
+            border-color: var(--success);
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        /* البطاقات */
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+            color: #fff;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        input, textarea, select {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--primary);
+        }
+
+        .row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .row > * {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #fff;
+        }
+
+        .btn-primary { background-color: var(--primary); }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+
+        .btn-success { background-color: var(--success); }
+        .btn-success:hover { opacity: 0.9; }
+
+        .btn-danger { background-color: var(--danger); }
+        .btn-danger:hover { opacity: 0.9; }
+
+        .btn-secondary { background-color: #363b4e; }
+        .btn-secondary:hover { background-color: #434960; }
+
+        /* خيارات وضع الرسائل */
+        .mode-tabs {
+            display: flex;
+            gap: 10px;
+        }
+
+        .mode-tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .mode-tab.active {
+            background-color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* قائمة الرسائل المتعددة المرقمة */
+        .multi-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .multi-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .msg-number {
+            background-color: var(--primary);
+            color: #fff;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .hidden { display: none !important; }
+
+        /* نافذة CMD */
+        .cmd-box {
+            background-color: #090a0d;
+            border: 1px solid #262936;
+            border-radius: 8px;
+            padding: 15px;
+            height: 240px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.85rem;
+            direction: ltr;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .log-line { line-height: 1.4; word-break: break-word; }
+        .log-time { color: #6c757d; margin-right: 6px; }
+        .log-info { color: #d1d5db; }
+        .log-success { color: #4ade80; }
+        .log-error { color: #f87171; }
+        .log-warn { color: #facc15; }
+        .log-send { color: #60a5fa; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- الشريط العلوي -->
+    <div class="header">
+        <h1>لوحة تحكم السيلف بوت</h1>
+        <div id="statusBadge" class="status-badge">
+            <span class="dot"></span>
+            <span id="statusText">غير متصل</span>
+        </div>
+    </div>
+
+    <!-- قسم الاتصال بالتوكن -->
+    <div class="card">
+        <div class="card-title">1. الاتصال بالحساب (Token)</div>
+        <div class="row">
+            <input type="password" id="tokenInput" placeholder="ضع توكن حساب الديسكورد هنا...">
+            <div style="display: flex; gap: 10px; flex: 0 0 auto;">
+                <button class="btn-primary" onclick="connectBot()">اتصال</button>
+                <button class="btn-danger" onclick="disconnectBot()">قطع الاتصال</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- قسم الإعدادات والرسائل -->
+    <div class="card">
+        <div class="card-title">2. إعدادات الروم والرسائل</div>
+        
+        <div class="row">
+            <div class="form-group">
+                <label>آيدي روم الشات (Channel ID)</label>
+                <input type="text" id="channelIdInput" placeholder="مثال: 123456789012345678">
+            </div>
+            <div class="form-group">
+                <label>التأخير بين كل رسالة (Delay بالملي ثانية - 1000 = 1 ثانية)</label>
+                <input type="number" id="delayInput" value="5000" min="1000" step="500">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>نظام الإرسال</label>
+            <div class="mode-tabs">
+                <div id="tabSingle" class="mode-tab active" onclick="switchMode('single')">رسالة واحدة</div>
+                <div id="tabMulti" class="mode-tab" onclick="switchMode('multi')">أكثر من رسالة (بالترتيب)</div>
+            </div>
+        </div>
+
+        <!-- خيار رسالة واحدة -->
+        <div id="singleSection" class="form-group">
+            <label>نص الرسالة</label>
+            <textarea id="singleMsgInput" rows="3" placeholder="اكتب الرسالة التي ستتكرر هنا..."></textarea>
+        </div>
+
+        <!-- خيار أكثر من رسالة -->
+        <div id="multiSection" class="form-group hidden">
+            <label>قائمة الرسائل (تُرسل بالترتيب 1، 2، 3...)</label>
+            <div id="multiList" class="multi-list"></div>
+            <button class="btn-secondary" style="margin-top: 8px; width: fit-content;" onclick="addMultiInput()">+ إضافة رسالة جديدة</button>
+        </div>
+
+        <div class="row" style="margin-top: 10px;">
+            <button class="btn-primary" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+            <button id="startBtn" class="btn-success" onclick="startBot()">▶ تشغيل الإرسال</button>
+            <button id="stopBtn" class="btn-danger" onclick="stopBot()" disabled style="opacity: 0.5;">⏹ إيقاف الإرسال</button>
+        </div>
+    </div>
+
+    <!-- قسم الـ CMD -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+            <span style="font-weight: 600;">3. سجل العمليات المباشر (CMD Console)</span>
+            <button class="btn-secondary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="clearLogs()">مسح السجل</button>
+        </div>
+        <div id="cmdBox" class="cmd-box">
+            <div class="log-line log-info">[System] Control panel ready...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const socket = io();
+    let currentMode = 'single';
+
+    // تهيئة رسالتين افتراضيتين في وضع الرسائل المتعددة
+    addMultiInput();
+    addMultiInput();
+
+    function switchMode(mode) {
+        currentMode = mode;
+        document.getElementById('tabSingle').classList.toggle('active', mode === 'single');
+        document.getElementById('tabMulti').classList.toggle('active', mode === 'multi');
+        document.getElementById('singleSection').classList.toggle('hidden', mode !== 'single');
+        document.getElementById('multiSection').classList.toggle('hidden', mode !== 'multi');
+    }
+
+    function addMultiInput(value = '') {
+        const list = document.getElementById('multiList');
+        const index = list.children.length + 1;
+
+        const div = document.createElement('div');
+        div.className = 'multi-item';
+        div.innerHTML = `
+            <div class="msg-number">${index}</div>
+            <input type="text" class="multi-msg-field" placeholder="اكتب الرسالة رقم ${index}..." value="${value}" style="flex: 1;">
+            <button class="btn-danger" style="padding: 8px 12px;" onclick="removeMultiInput(this)">✕</button>
+        `;
+        list.appendChild(div);
+    }
+
+    function removeMultiInput(btn) {
+        const list = document.getElementById('multiList');
+        if (list.children.length <= 1) return;
+        btn.parentElement.remove();
+        // إعادة الترقيم
+        Array.from(list.children).forEach((item, idx) => {
+            item.querySelector('.msg-number').textContent = idx + 1;
+            item.querySelector('input').placeholder = `اكتب الرسالة رقم ${idx + 1}...`;
+        });
+    }
+
+    function connectBot() {
+        const token = document.getElementById('tokenInput').value;
+        socket.emit('login', token);
+    }
+
+    function disconnectBot() {
+        socket.emit('logout');
+    }
+
+    function saveSettings() {
+        const channelId = document.getElementById('channelIdInput').value;
+        const delay = document.getElementById('delayInput').value;
+        const singleMessage = document.getElementById('singleMsgInput').value;
+        
+        const multiFields = document.querySelectorAll('.multi-msg-field');
+        const multiMessages = Array.from(multiFields)
+            .map(input => input.value)
+            .filter(val => val.trim() !== '');
+
+        socket.emit('saveConfig', {
+            channelId,
+            mode: currentMode,
+            singleMessage,
+            multiMessages,
+            delay
+        });
+    }
+
+    function startBot() {
+        saveSettings(); // يحفظ تلقائياً قبل التشغيل
+        socket.emit('startSending');
+    }
+
+    function stopBot() {
+        socket.emit('stopSending');
+    }
+
+    function clearLogs() {
+        document.getElementById('cmdBox').innerHTML = '';
+    }
+
+    // استقبال السجلات وعرضها في الـ CMD
+    socket.on('log', (data) => {
+        const cmdBox = document.getElementById('cmdBox');
+        const line = document.createElement('div');
+        line.className = `log-line log-${data.type}`;
+        line.innerHTML = `<span class="log-time">[${data.time}]</span> ${escapeHtml(data.message)}`;
+        cmdBox.appendChild(line);
+        cmdBox.scrollTop = cmdBox.scrollHeight;
+    });
+
+    // تحديث الحالة من السيرفر
+    socket.on('status', (data) => {
+        const badge = document.getElementById('statusBadge');
+        const text = document.getElementById('statusText');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+
+        if (data.isConnected) {
+            badge.classList.add('online');
+            text.textContent = `متصل (${data.userTag})`;
+        } else {
+            badge.classList.remove('online');
+            text.textContent = 'غير متصل';
+        }
+
+        if (data.isSending) {
+            startBtn.disabled = true;
+            startBtn.style.opacity = '0.5';
+            stopBtn.disabled = false;
+            stopBtn.style.opacity = '1';
+        } else {
+            startBtn.disabled = false;
+            startBtn.style.opacity = '1';
+            stopBtn.disabled = true;
+            stopBtn.style.opacity = '0.5';
+        }
+    });
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
+
+</body>
+</html>
